@@ -6,7 +6,9 @@
 # - Single 8GB node: maxRunners 2–4; raise only with headroom.
 # - Multi-node: maxRunners is cluster-wide. Cap a 4GB agent at one runner by
 #   reserving kube/system memory on join (see scripts/join-agent.sh / SETUP §2b).
-# - requests only (no limits): Burstable pods can use free host RAM.
+# - requests only (no limits): Burstable pods can use free host RAM — keep
+#   turbo check-types at --concurrency=1 or parallel tsc will OOM the host.
+# - Mount path must be /cache/columbus (Columbus setup-pnpm-node default).
 #
 # After editing: helm upgrade ellexis-runners \
 #   --namespace arc-runners \
@@ -41,10 +43,10 @@ template:
             memory: 1Gi
             cpu: 250m
         volumeMounts:
-          - name: ci-cache
-            mountPath: /cache/ci
+          - name: columbus-cache
+            mountPath: /cache/columbus
     volumes:
-      - name: ci-cache
+      - name: columbus-cache
         hostPath:
-          path: /cache/ci
+          path: /cache/columbus
           type: DirectoryOrCreate

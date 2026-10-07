@@ -353,6 +353,14 @@ image tag in the Dockerfile `FROM` line instead of `latest`.
   finishes. Those zombies still count toward `maxRunners`. Install the sweeper
   once (see below); it force-deletes ERs whose pod is gone / Succeeded / Failed
   for ≥2 minutes.
+- **Runner offline mid typecheck / `tsc` OOM** — host journal shows
+  `Out of memory: Killed process … (tsc)` then the whole runner cgroup
+  (`Runner.Listener`). Default `turbo` concurrency fans out many `tsc`
+  (~2–3Gi RSS each) on an 8Gi node with DinD. Columbus PR/release gates use
+  `--concurrency=1` for `check-types`. Lint can look “FULL TURBO” while
+  typecheck always misses if OOMs prevent remote-cache uploads. Also check
+  worker nodes are `Ready` (`kubectl get nodes`) — unreachable agents force
+  everything onto the control-plane host.
 - **pnpm store not on the mount** — pnpm 11 ignores `npm_config_`; use
   `PNPM_CONFIG_STORE_DIR` (or equivalent) in the workflow.
 - **Lid closes → offline** — re-check logind drop-in and masked sleep targets;
