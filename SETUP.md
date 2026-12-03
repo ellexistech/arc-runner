@@ -435,12 +435,18 @@ single job first). After the store is warm, parallel linking is safe.
 
 ### Containers / DinD
 
-Default Columbus scale-set values enable **`containerMode.type: dind`** so pods
-get a privileged `docker:dind` sidecar and workflows can `docker build` /
-buildx (e.g. Release → Ellie images).
+Default Columbus scale-set values are **pnpm-only** (no `containerMode`). Lone
+8 Gi akk + DinD sidecar OOMs mid-job (`Release workspaces` / pnpm) and GitHub
+reports “lost communication”. Ellie image builds already use `ubuntu-latest`
+([`ellie-images.yml`](../../.github/workflows/ellie-images.yml)).
 
-On the builder, merge that into `~/arc-runners-values.yaml` (see
-[`values.example.yaml`](values.example.yaml)), then:
+To enable self-hosted Docker builds (workers online, headroom), add to
+`~/arc-runners-values.yaml` then upgrade:
+
+```yaml
+containerMode:
+  type: dind
+```
 
 ```bash
 helm upgrade ellexis-runners \
@@ -452,7 +458,7 @@ helm upgrade ellexis-runners \
 
 (Release name is **`ellexis-runners`**, same as install — not `arc-runners`.)
 
-Smoke:
+Smoke (only when DinD is enabled):
 
 ```bash
 # After a job lands on ellexis-runners:
@@ -461,16 +467,11 @@ docker info
 
 Notes:
 
-- DinD needs **privileged** containers (allowed on this single-node k3s builder).
-- Budget more RAM per runner (~1.5–2 Gi); keep `maxRunners` modest on 8GB hosts.
+- DinD needs **privileged** containers; budget ~1.5–2 Gi extra per runner.
 - Do **not** also mount the host `docker.sock` — DinD uses its own socket; host
   bind mounts still resolve on the **node**, not inside the runner container.
-- To disable DinD (pnpm-only pool): remove `containerMode` from values and
-  `helm upgrade` again; keep image builds on `ubuntu-latest`.
-
-Without DinD this reference builder is **containerd only** — binary tools in
-workflows still work; Docker API calls fail with `no such file or directory`
-on `/var/run/docker.sock`.
+- Without DinD the builder is **containerd only** — binary tools still work;
+  Docker API calls fail with `no such file or directory` on `/var/run/docker.sock`.
 
 ### Remote build caches
 

@@ -10,12 +10,13 @@
 #   bash ./set-runner-max.sh 8
 #
 # Env overrides:
-#   MAX_RUNNERS_HOST   SSH target when not on the builder (default: akk.elx)
-#   BUILDER_HOSTNAME   short hostname that means "run locally" (default: elx-akk)
-#   HELM_RELEASE       default ellexis-runners
-#   HELM_NAMESPACE     default arc-runners
-#   HELM_CHART         default gha-runner-scale-set OCI chart
-#   VALUES_FILE        default ~/arc-runners-values.yaml
+#   MAX_RUNNERS_HOST     SSH target when not on the builder (default: akk.elx)
+#   BUILDER_HOSTNAME     short hostname that means "run locally" (default: elx-akk)
+#   HELM_RELEASE         default ellexis-runners
+#   HELM_NAMESPACE       default arc-runners
+#   HELM_CHART           default gha-runner-scale-set OCI chart
+#   HELM_CHART_VERSION   default 0.14.2 (must match arc-systems controller)
+#   VALUES_FILE          default ~/arc-runners-values.yaml
 
 set -euo pipefail
 
@@ -24,6 +25,9 @@ BUILDER_HOSTNAME="${BUILDER_HOSTNAME:-elx-akk}"
 RELEASE="${HELM_RELEASE:-ellexis-runners}"
 NAMESPACE="${HELM_NAMESPACE:-arc-runners}"
 CHART="${HELM_CHART:-oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set}"
+# Pin to controller chart version (arc-systems). Unpinned upgrades pull latest
+# and break AutoscalingRunnerSet when controller lags (e.g. 0.15.x vs 0.14.2).
+CHART_VERSION="${HELM_CHART_VERSION:-0.14.2}"
 
 usage() {
   echo "Usage: $0 <maxRunners> [minRunners]" >&2
@@ -66,6 +70,7 @@ if [[ "$(hostname -s 2>/dev/null || hostname)" != "$BUILDER_HOSTNAME" ]]; then
     "HELM_RELEASE=$(printf %q "$RELEASE")"
     "HELM_NAMESPACE=$(printf %q "$NAMESPACE")"
     "HELM_CHART=$(printf %q "$CHART")"
+    "HELM_CHART_VERSION=$(printf %q "$CHART_VERSION")"
     "BUILDER_HOSTNAME=$(printf %q "$BUILDER_HOSTNAME")"
   )
   if [[ -n "${VALUES_FILE:-}" ]]; then
@@ -116,8 +121,9 @@ diff -u "$VALUES" "$tmp" || true
 echo
 
 cp "$tmp" "$VALUES"
-echo "→ helm upgrade ${RELEASE} (maxRunners=${MAX}${MIN:+ minRunners=${MIN}})…"
+echo "→ helm upgrade ${RELEASE} chart=${CHART_VERSION} (maxRunners=${MAX}${MIN:+ minRunners=${MIN}})…"
 helm upgrade "$RELEASE" "$CHART" \
+  --version "$CHART_VERSION" \
   --namespace "$NAMESPACE" \
   -f "$VALUES"
 

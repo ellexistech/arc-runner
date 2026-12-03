@@ -340,8 +340,10 @@ automatically raise it.
 
 ```bash
 # from workstation, against control plane:
-bash ./set-runner-max.sh 4
-# or: MAX_RUNNERS_HOST=akk.elx bash ./set-runner-max.sh 5
+# Lone akk (workers down): keep maxRunners 1 — higher OOMs DinD mid-job.
+bash ./set-runner-max.sh 1
+# With Ready workers + headroom:
+# bash ./set-runner-max.sh 4
 ```
 
 Scheduling still cannot place two 1 Gi runners on a 4 Gi agent when allocatable
